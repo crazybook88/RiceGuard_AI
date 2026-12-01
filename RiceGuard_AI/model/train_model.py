@@ -54,8 +54,7 @@ def make_datasets():
     """Return (train_ds, val_ds) TensorFlow datasets.
 
     Every image goes through Member 2's shared to_rgb_resized() and
-    normalize() so training sees the same pixel scaling that Streamlit
-    inference will use later (train/inference parity rule).
+    normalize() (parity rule with the Streamlit app).
     """
     import numpy as np
     import tensorflow as tf
@@ -74,6 +73,18 @@ def make_datasets():
     batch_size = int(getattr(settings, "BATCH_SIZE", 32))
     seed = int(getattr(settings, "SEED", 42))
     image_size = (int(settings.IMG_SIZE[0]), int(settings.IMG_SIZE[1]))
+    img_h, img_w = image_size
+
+    def _preprocess_numpy(images_np):
+        # Runs in eager Python (via tf.numpy_function), so NumPy/PIL are allowed.
+        batch = []
+        for img in images_np:
+            pil_img = Image.fromarray(img.astype("uint8"), mode="RGB")
+            pil_img = to_rgb_resized(pil_img, (img_h, img_w))
+            batch.append(np.asarray(pil_img, dtype=np.float32))
+        arr = np.stack(batch, axis=0).astype(np.float32)
+        arr = normalize(arr).astype(np.float32)
+        return arr
 
     def load(directory, shuffle):
         ds = tf.keras.utils.image_dataset_from_directory(
@@ -82,26 +93,23 @@ def make_datasets():
             label_mode="int",
             class_names=class_names,
             color_mode="rgb",
-            image_size=None,
+            image_size=image_size,
             batch_size=batch_size,
             shuffle=shuffle,
             seed=seed,
         )
 
         def apply_shared_preprocessing(images, labels):
-            batch = []
-            for img in np.asarray(images):
-                pil_img = Image.fromarray(img.astype("uint8"), mode="RGB")
-                pil_img = to_rgb_resized(pil_img, image_size)
-                batch.append(np.asarray(pil_img, dtype=np.float32))
-            images = np.stack(batch, axis=0).astype(np.float32)
-            images = normalize(images).astype(np.float32)
+            images = tf.numpy_function(
+                _preprocess_numpy, [images], tf.float32
+            )
+            images.set_shape((None, img_h, img_w, 3))
             return images, labels
 
         return ds.map(apply_shared_preprocessing)
 
-    train_ds = load(train_dir, shuffle=True)
-    val_ds = load(val_dir, shuffle=False)
+    train_ds = load(train_dir, shuffle=True).prefetch(tf.data.AUTOTUNE)
+    val_ds = load(val_dir, shuffle=False).prefetch(tf.data.AUTOTUNE)
     return train_ds, val_ds
 
 
