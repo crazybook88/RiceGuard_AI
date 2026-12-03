@@ -5,7 +5,7 @@ import hashlib
 import shutil
 from collections import defaultdict
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import imagehash
 from PIL import Image
@@ -64,7 +64,7 @@ def compute_file_hash(path: Path, algo: str = "sha256") -> str:
     return hasher.hexdigest()
 
 
-def compute_phash(path: Path):
+def compute_phash(path: Path) -> imagehash.ImageHash:
     """Calculate the perceptual hash of an image."""
 
     # Open the image and calculate its pHash.
@@ -92,8 +92,14 @@ def find_exact_duplicates(paths: List[Path]) -> Dict[str, List[Path]]:
     return duplicates
 
 
-def find_near_duplicates(paths: List[Path], threshold: int = settings.PHASH_HAMMING_THRESHOLD) -> List[List[Path]]:
+def find_near_duplicates(
+    paths: List[Path],
+    threshold: Optional[int] = None
+) -> List[List[Path]]:
     """Find images that look similar to each other."""
+    
+    if threshold is None:
+        threshold = settings.PHASH_HAMMING_THRESHOLD
 
     # Calculate the pHash for every image.
     hashes = {

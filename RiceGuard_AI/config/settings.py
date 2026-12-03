@@ -59,6 +59,7 @@ CLASS_NAMES: List[str] = load_class_names()
 SPLIT_RATIOS: Dict[str, float] = {"train": 0.70, "validation": 0.15, "test": 0.15}
 RANDOM_SEED: int = 42
 PHASH_HAMMING_THRESHOLD: int = 5   # TODO (Member 1): justify/tune after inspecting data
+N_SPLITS: int = 20
 
 # ---------------------------------------------------------------- inference
 CONFIDENCE_THRESHOLD: float = 0.60
