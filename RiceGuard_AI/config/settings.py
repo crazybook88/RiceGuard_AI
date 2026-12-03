@@ -58,7 +58,7 @@ CLASS_NAMES: List[str] = load_class_names()
 # ---------------------------------------------------------------- data split
 SPLIT_RATIOS: Dict[str, float] = {"train": 0.70, "validation": 0.15, "test": 0.15}
 RANDOM_SEED: int = 42
-PHASH_HAMMING_THRESHOLD: int = 5   # TODO (Member 1): justify/tune after inspecting data
+PHASH_HAMMING_THRESHOLD: int = 5   # Used to detect similar images for review, not automatic deletion.
 N_SPLITS: int = 20
 
 # ---------------------------------------------------------------- inference
