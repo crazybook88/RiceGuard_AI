@@ -13,14 +13,16 @@ Public contract (do NOT change without telling the whole team):
 from __future__ import annotations
 
 import hashlib
+import json
 from functools import lru_cache
+from pathlib import Path
 from typing import Dict, Optional
 
 import numpy as np
 from PIL import Image
 
 from config import settings
-from preprocessing.image_preprocessing import preprocess_pil_image  # noqa: F401 (used by real_predict)
+from preprocessing.image_preprocessing import preprocess_pil_image
 
 
 def _build_result(probs: np.ndarray, is_mock: bool) -> Dict:
@@ -46,16 +48,53 @@ def mock_predict(image: Image.Image) -> Dict:
 @lru_cache(maxsize=1)
 def load_model(model_path: str = str(settings.MODEL_PATH)):
     """Load the .keras model once (cached)."""
-    # TODO (Member 4): import tensorflow here (lazy); raise FileNotFoundError with a
-    # friendly message if the file is missing.
-    raise NotImplementedError
+    path = Path(model_path)
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Trained model not found at '{path}'. "
+            "Download 'riceguard_model.keras' from Google Drive and place it in 'model/saved_models/'."
+        )
+
+    import tensorflow as tf
+
+    return tf.keras.models.load_model(str(path))
+
+
+def _align_probs_with_class_indices(probs: np.ndarray) -> np.ndarray:
+    """Align model output probabilities to settings.CLASS_NAMES order if class_indices.json exists."""
+    indices_path = Path(
+        getattr(
+            settings,
+            "CLASS_INDICES_PATH",
+            Path(settings.MODEL_PATH).parent / "class_indices.json",
+        )
+    )
+    if not indices_path.exists():
+        return probs
+
+    with indices_path.open("r", encoding="utf-8") as f:
+        class_to_idx: Dict[str, int] = json.load(f)
+
+    aligned = np.zeros(len(settings.CLASS_NAMES), dtype=np.float64)
+    for i, class_name in enumerate(settings.CLASS_NAMES):
+        if class_name not in class_to_idx:
+            return probs
+        aligned[i] = probs[int(class_to_idx[class_name])]
+    return aligned
 
 
 def real_predict(image: Image.Image) -> Dict:
     """Run the real model."""
-    # TODO (Member 4): x = preprocess_pil_image(image); probs = load_model().predict(x)[0];
-    # return _build_result(probs, is_mock=False)
-    raise NotImplementedError
+    x = preprocess_pil_image(image)
+    probs = np.asarray(load_model().predict(x)[0], dtype=np.float64)
+
+    # Ensure probabilities are valid and sum to ~1 (handles unnormalized logits if any)
+    if not np.isclose(np.sum(probs), 1.0, atol=1e-3) or np.any(probs < 0):
+        exp_probs = np.exp(probs - np.max(probs))
+        probs = exp_probs / np.sum(exp_probs)
+
+    probs = _align_probs_with_class_indices(probs)
+    return _build_result(probs, is_mock=False)
 
 
 def predict_image(image: Image.Image, use_mock: Optional[bool] = None) -> Dict:
