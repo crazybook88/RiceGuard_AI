@@ -58,7 +58,7 @@ def build_custom_cnn(num_classes):
         model.add(tf.keras.layers.MaxPooling2D())
 
     # --- Classifier head ---
-    model.add(tf.keras.layers.GlobalAveragePooling2D())
+    model.add(tf.keras.layers.Flatten())
     model.add(tf.keras.layers.Dense(128, activation="relu"))   # no L2
     model.add(tf.keras.layers.BatchNormalization())            # new
     model.add(tf.keras.layers.Dropout(0.3))                    # was 0.5
