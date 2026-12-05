@@ -210,9 +210,12 @@ def train(epochs=50):
 
     #Temporary comment out
     #class_weight = {i: total / (num_classes * c) for i, c in enumerate(counts)}
-    class_weight = None
+    class_weight = None   # temporarily disabled for diagnostic
     print("Training counts:", dict(zip(class_names, counts)))
-    print("Class weights:", {class_names[i]: round(w, 3) for i, w in class_weight.items()})
+    if class_weight is None:
+        print("Class weights: disabled (None)")
+    else:
+        print("Class weights:", {class_names[i]: round(w, 3) for i, w in class_weight.items()})
 
     # --- Build model ---
     model = build_custom_cnn(num_classes)
