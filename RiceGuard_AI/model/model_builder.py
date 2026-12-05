@@ -50,8 +50,8 @@ def build_custom_cnn(num_classes):
     model.add(tf.keras.layers.RandomContrast(0.05))
     model.add(tf.keras.layers.RandomBrightness(0.05))
 
-    # --- 5 conv blocks: 32, 64, 128, 256, 256 ---
-    for filters in (32, 64, 128, 256, 256):
+    # --- 4 conv blocks: 32, 64, 128, 256 ---
+    for filters in (32, 64, 128, 256):
         model.add(tf.keras.layers.Conv2D(filters, 3, padding="same", use_bias=False))
         model.add(tf.keras.layers.BatchNormalization())
         model.add(tf.keras.layers.Activation("relu"))
@@ -59,7 +59,7 @@ def build_custom_cnn(num_classes):
 
     # --- Classifier head ---
     model.add(tf.keras.layers.GlobalAveragePooling2D())
-    model.add(tf.keras.layers.Dense(256, activation="relu"))   # no L2
+    model.add(tf.keras.layers.Dense(128, activation="relu"))   # no L2
     model.add(tf.keras.layers.BatchNormalization())            # new
     model.add(tf.keras.layers.Dropout(0.3))                    # was 0.5
     model.add(tf.keras.layers.Dense(
