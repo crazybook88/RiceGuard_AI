@@ -89,7 +89,7 @@ def make_datasets():
             raise FileNotFoundError(f"Dataset folder not found: {d}")
         _check_class_folders(d, class_names)
 
-    batch_size = int(getattr(settings, "BATCH_SIZE", 32))
+    batch_size = int(getattr(settings, "BATCH_SIZE", 64))
     seed = int(getattr(settings, "SEED", 42))
     image_size = (int(settings.IMG_SIZE[0]), int(settings.IMG_SIZE[1]))
     img_h, img_w = image_size
@@ -208,7 +208,9 @@ def train(epochs=50):
         empty = [class_names[i] for i, c in enumerate(counts) if c == 0]
         raise RuntimeError(f"These classes have no training images: {empty}")
 
-    class_weight = {i: total / (num_classes * c) for i, c in enumerate(counts)}
+    #Temporary comment out
+    #class_weight = {i: total / (num_classes * c) for i, c in enumerate(counts)}
+    class_weight = None
     print("Training counts:", dict(zip(class_names, counts)))
     print("Class weights:", {class_names[i]: round(w, 3) for i, w in class_weight.items()})
 
