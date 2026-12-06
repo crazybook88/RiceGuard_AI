@@ -128,7 +128,8 @@ SPLIT_RATIOS: Dict[str, float] = {
 }
 
 RANDOM_SEED: int = 42
-PHASH_HAMMING_THRESHOLD: int = 5
+PHASH_HAMMING_THRESHOLD: int = 5   # Used to detect similar images for review, not automatic deletion.
+N_SPLITS: int = 20
 
 # ---------------------------------------------------------------- training
 BATCH_SIZE: int = 32

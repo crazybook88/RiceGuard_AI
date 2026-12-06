@@ -2,13 +2,18 @@
 Test set must stay untouched until the final evaluation.
 """
 from __future__ import annotations
+import shutil
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
-from config import settings
-from preprocessing.image_loader import list_image_files, find_exact_duplicates, find_near_duplicates
+
 from sklearn.model_selection import StratifiedGroupKFold
 
-import shutil
+from config import settings
+from preprocessing.image_loader import (
+    list_image_files,
+    find_exact_duplicates,
+    find_near_duplicates
+)
 
 def audit_class_distribution(root: Path) -> Dict[str, int]:
     """Count the images in each class folder."""
@@ -36,12 +41,21 @@ def default_group_id(path: Path) -> str:
 
 
 def group_aware_split(
-    root: Path = settings.CLEANED_DIR,
-    ratios: Dict[str, float] = settings.SPLIT_RATIOS,
+    root: Path = None,
+    ratios: Dict[str, float] = None,
     group_fn: Callable[[Path], str] = default_group_id,
-    seed: int = settings.RANDOM_SEED,
+    seed: int = None,
 ) -> Dict[str, List[Path]]:
     """Split images into train, validation and test sets."""
+
+    if root is None:
+        root = settings.CLEANED_DIR
+
+    if ratios is None:
+        ratios = settings.SPLIT_RATIOS
+
+    if seed is None:
+        seed = settings.RANDOM_SEED
 
     # Get all image files
     files = list_image_files(root)
@@ -65,16 +79,16 @@ def group_aware_split(
         for file in files
     ]
 
-    # Divide the dataset into 20 folds
+    # Divide the dataset into the specified number of folds
     splitter = StratifiedGroupKFold(
-        n_splits=20,
+        n_splits=settings.N_SPLITS,
         shuffle=True,
         random_state=seed
     )
 
     # Calculate how many folds belong to each split
-    train_end = round(ratios["train"] * 20)
-    val_end = train_end + round(ratios["validation"] * 20)
+    train_end = round(ratios["train"] * settings.N_SPLITS)
+    val_end = train_end + round(ratios["validation"] * settings.N_SPLITS)
 
     split = {
         "train": [],
@@ -103,12 +117,19 @@ def group_aware_split(
 def copy_split_to_folders(split: Dict[str, List[Path]]) -> None:
     """Copy images into train, validation and test folders."""
 
+    # define the class folder
+    split_dirs = {
+        "train": settings.TRAIN_DIR,
+        "validation": settings.VAL_DIR,
+        "test": settings.TEST_DIR
+    }
+
     # Copy images into their respective folders
     for split_name, files in split.items():
         for file in files:
 
-            # Create the class folder
-            class_folder = settings.DATASET_DIR / split_name / file.parent.name
+            class_folder = split_dirs[split_name] / file.parent.name
+            
             class_folder.mkdir(parents=True, exist_ok=True)
 
             # Copy the image
@@ -136,7 +157,7 @@ def check_leakage(split: Dict[str, List[Path]]) -> Optional[str]:
     # Check exact duplicates
     exact_duplicates = find_exact_duplicates(all_files)
 
-    for group in exact_duplicates:
+    for group in exact_duplicates.values():
         group_splits = set(file_splits[file] for file in group)
 
         if len(group_splits) > 1:
