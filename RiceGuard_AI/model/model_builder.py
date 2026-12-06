@@ -1,78 +1,85 @@
-"""Model architectures. Owner: Member 3. Colab/GPU only; never imported by app/.
+"""RiceGuard model architectures. Owner: Member 3.
 
-Tier-1 tuned Custom CNN for 4-class rice leaf disease classification.
+The architectures in this module match RiceGuard_training.ipynb.
+Both models accept float32 RGB images in [0, 1] with shape
+(batch, IMG_SIZE[0], IMG_SIZE[1], 3).
 
-Tier-1 changes vs. prior run:
-  - Removed L2 from Dense(256): over-regularising while underfitting kills learning.
-  - Dropout 0.3 (was 0.5): same reason.
-  - Added BatchNormalization after Dense(256) for a stable classifier head.
-  - Reduced augmentation strength: Rotation 0.1, Zoom 0.1, Contrast 0.05, Brightness 0.05.
-  - Learning rate 1e-3 (was 3e-4).
-  - No vertical flip (unchanged).
-  - No Rescaling layer: normalize() divides by 255 exactly once.
-
-Preprocessing contract (agreed with Member 2):
-  - settings.PREPROCESS_MODE == "rescale" (pixels / 255, range 0 to 1).
-  - Training and inference both use to_rgb_resized() + normalize().
+TensorFlow is imported lazily so importing this module does not itself
+initialize TensorFlow in the Streamlit application.
 """
 from __future__ import annotations
 
 from config import settings
 
 
-def build_custom_cnn(num_classes):
-    """Build and compile the Custom CNN.
+def _validate_num_classes(num_classes: int) -> None:
+    if not isinstance(num_classes, int) or num_classes < 2:
+        raise ValueError(f"num_classes must be an integer >= 2, got {num_classes!r}")
 
-    Parameters
-    ----------
-    num_classes : int
-        Number of output classes (must equal len(settings.CLASS_NAMES)).
 
-    Returns
-    -------
-    tf.keras.Model
-        Compiled model expecting float32 input in [0, 1] with shape
-        (batch, IMG_SIZE[0], IMG_SIZE[1], 3).
+def build_custom_cnn(num_classes: int):
+    """Build the notebook's Custom CNN (not compiled).
+
+    Architecture: four convolution blocks, each with two Conv2D + BatchNorm
+    + ReLU layers followed by MaxPooling2D, then GAP, Dense(128), Dropout(0.3)
+    and a softmax output.
     """
-    import tensorflow as tf  # lazy import so the Streamlit app never loads TF
+    import tensorflow as tf
 
-    if num_classes < 2:
-        raise ValueError(f"num_classes must be at least 2, got {num_classes}")
+    _validate_num_classes(num_classes)
+    input_shape = (settings.IMG_SIZE[0], settings.IMG_SIZE[1], settings.IMAGE_CHANNELS)
+    layers = tf.keras.layers
 
-    input_shape = (settings.IMG_SIZE[0], settings.IMG_SIZE[1], 3)
+    inputs = tf.keras.Input(shape=input_shape, name="image")
+    x = inputs
 
-    model = tf.keras.Sequential(name="riceguard_custom_cnn")
-
-    # --- Augmentation (lighter than before; no vertical flip) ---
-    model.add(tf.keras.layers.RandomFlip("horizontal", input_shape=input_shape))
-    model.add(tf.keras.layers.RandomRotation(0.1))
-    model.add(tf.keras.layers.RandomZoom(0.1))
-    model.add(tf.keras.layers.RandomContrast(0.05))
-    model.add(tf.keras.layers.RandomBrightness(0.05))
-
-    # --- 4 conv blocks: 32, 64, 128, 256 ---
     for filters in (32, 64, 128, 256):
-        model.add(tf.keras.layers.Conv2D(filters, 3, padding="same", use_bias=False))
-        model.add(tf.keras.layers.BatchNormalization())
-        model.add(tf.keras.layers.Activation("relu"))
-        model.add(tf.keras.layers.MaxPooling2D())
+        for _ in range(2):
+            x = layers.Conv2D(
+                filters, 3, padding="same", use_bias=False
+            )(x)
+            x = layers.BatchNormalization()(x)
+            x = layers.Activation("relu")(x)
+        x = layers.MaxPooling2D()(x)
 
-    # --- Classifier head ---
-    model.add(tf.keras.layers.Flatten())
-    model.add(tf.keras.layers.Dense(128, activation="relu"))   # no L2
-    model.add(tf.keras.layers.BatchNormalization())            # new
-    model.add(tf.keras.layers.Dropout(0.3))                    # was 0.5
-    model.add(tf.keras.layers.Dense(
-        num_classes,
-        activation="softmax",
-        name="probabilities",
-    ))
+    x = layers.GlobalAveragePooling2D()(x)
+    x = layers.Dense(128, activation="relu")(x)
+    x = layers.Dropout(0.3)(x)
+    outputs = layers.Dense(
+        num_classes, activation="softmax", name="probabilities"
+    )(x)
 
-    # --- Compile ---
-    # No Rescaling layer: normalize() already scales pixels to [0, 1].
-    model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=1e-3),   # was 3e-4
-        loss="sparse_categorical_crossentropy",
-        metrics=["accuracy"],
+    return tf.keras.Model(inputs, outputs, name="custom_cnn")
+
+
+def build_mobilenet_v2(num_classes: int):
+    """Build the notebook's MobileNetV2 transfer-learning model.
+
+    Input pixels must already be scaled to [0, 1]. The Rescaling layer inside
+    this model converts them to [-1, 1], as expected by MobileNetV2. Do not
+    apply MobileNetV2 preprocess_input in the data pipeline or application.
+    """
+    import tensorflow as tf
+
+    _validate_num_classes(num_classes)
+    input_shape = (settings.IMG_SIZE[0], settings.IMG_SIZE[1], settings.IMAGE_CHANNELS)
+    layers = tf.keras.layers
+
+    base = tf.keras.applications.MobileNetV2(
+        input_shape=input_shape,
+        include_top=False,
+        weights="imagenet",
     )
-    return model
+    base.trainable = False
+
+    inputs = tf.keras.Input(shape=input_shape, name="image")
+    x = layers.Rescaling(2.0, offset=-1.0, name="mobilenet_input_scaling")(inputs)
+    x = base(x, training=False)
+    x = layers.GlobalAveragePooling2D()(x)
+    x = layers.Dropout(0.3)(x)
+    outputs = layers.Dense(
+        num_classes, activation="softmax", name="probabilities"
+    )(x)
+
+    model = tf.keras.Model(inputs, outputs, name="mobilenet_v2")
+    return model, base
