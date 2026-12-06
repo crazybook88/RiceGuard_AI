@@ -22,6 +22,19 @@ from preprocessing.image_preprocessing import preprocess_pil_image
 
 SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
+FOLDER_ALIASES: dict[str, list[str]] = {
+    "Healthy Rice Leaf": ["Healthy Rice Leaf", "Healthy", "healthy", "healthy_rice_leaf"],
+    "Healthy": ["Healthy", "Healthy Rice Leaf", "healthy", "healthy_rice_leaf"],
+    "healthy": ["healthy", "Healthy", "Healthy Rice Leaf", "healthy_rice_leaf"],
+    "Bacterial Leaf Blight": ["Bacterial Leaf Blight", "bacterial_leaf_blight"],
+    "bacterial_leaf_blight": ["bacterial_leaf_blight", "Bacterial Leaf Blight"],
+    "Brown Spot": ["Brown Spot", "brown_spot"],
+    "brown_spot": ["brown_spot", "Brown Spot"],
+    "Rice Blast": ["Rice Blast", "leaf_blast", "rice_blast"],
+    "leaf_blast": ["leaf_blast", "Rice Blast", "rice_blast"],
+    "rice_blast": ["rice_blast", "Rice Blast", "leaf_blast"],
+}
+
 
 def evaluate(model_path=settings.MODEL_PATH, test_dir=settings.TEST_DIR) -> dict:
     """Return accuracy, per-class precision/recall/F1, confusion matrix (sklearn)."""
@@ -43,26 +56,39 @@ def evaluate(model_path=settings.MODEL_PATH, test_dir=settings.TEST_DIR) -> dict
             model_file.parent / "class_indices.json",
         )
     )
-    if not indices_path.exists():
-        raise FileNotFoundError(f"class_indices.json not found: {indices_path}")
-
-    with indices_path.open("r", encoding="utf-8") as f:
-        class_to_index: dict[str, int] = {
-            str(k): int(v) for k, v in json.load(f).items()
+    if indices_path.exists():
+        with indices_path.open("r", encoding="utf-8") as f:
+            class_to_index: dict[str, int] = {
+                str(k): int(v) for k, v in json.load(f).items()
+            }
+    elif hasattr(settings, "load_class_mapping"):
+        class_to_index = {
+            str(k): int(v) for k, v in settings.load_class_mapping().items()
         }
+    else:
+        raise FileNotFoundError(f"class_indices.json not found: {indices_path}")
 
     ordered_items = sorted(class_to_index.items(), key=lambda item: item[1])
     ordered_indices = [idx for _, idx in ordered_items]
-    class_names = [name for name, _ in ordered_items]
+    display_map = getattr(settings, "CLASS_DISPLAY_NAMES", {})
+    class_names = [
+        display_map.get(name, name) for name, _ in ordered_items
+    ]
 
     # Collect test images WITHOUT shuffling (deterministic sorted order)
     image_paths: list[Path] = []
     y_true_list: list[int] = []
 
-    for class_name, class_idx in ordered_items:
-        class_dir = test_root / class_name
-        if not class_dir.exists():
-            raise FileNotFoundError(f"Missing test class directory: {class_dir}")
+    for raw_class_name, class_idx in ordered_items:
+        candidates = FOLDER_ALIASES.get(raw_class_name, [raw_class_name])
+        class_dir = next(
+            (test_root / name for name in candidates if (test_root / name).exists()),
+            None,
+        )
+        if class_dir is None:
+            raise FileNotFoundError(
+                f"Missing test class directory for '{raw_class_name}' in {test_root}"
+            )
 
         for img_path in sorted(class_dir.iterdir()):
             if img_path.is_file() and img_path.suffix.lower() in SUPPORTED_EXTENSIONS:
@@ -72,12 +98,14 @@ def evaluate(model_path=settings.MODEL_PATH, test_dir=settings.TEST_DIR) -> dict
     if not image_paths:
         raise ValueError(f"No valid test images found in {test_root}")
 
-    # Preprocess using the shared preprocessing module
-    norm_mode = getattr(settings, "NORMALIZATION_MODE", "mobilenet_v2")
+    # Preprocess using the shared preprocessing contract ([0, 1], 224x224x3)
     batches = []
     for img_path in image_paths:
         with Image.open(img_path) as img:
-            batches.append(preprocess_pil_image(img, mode=norm_mode))
+            x = np.asarray(preprocess_pil_image(img), dtype=np.float32)
+            if x.ndim == 3:
+                x = np.expand_dims(x, axis=0)
+            batches.append(x)
 
     x_test = np.concatenate(batches, axis=0)
     y_true = np.array(y_true_list, dtype=np.int64)

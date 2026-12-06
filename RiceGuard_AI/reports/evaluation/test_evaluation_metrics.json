@@ -1,0 +1,101 @@
+{
+  "accuracy": 0.914508,
+  "class_names": [
+    "Healthy Rice Leaf",
+    "Bacterial Leaf Blight",
+    "Brown Spot",
+    "Rice Blast"
+  ],
+  "per_class": {
+    "Healthy Rice Leaf": {
+      "precision": 0.942559,
+      "recall": 0.95756,
+      "f1": 0.95,
+      "support": 377
+    },
+    "Bacterial Leaf Blight": {
+      "precision": 0.938202,
+      "recall": 0.893048,
+      "f1": 0.915068,
+      "support": 187
+    },
+    "Brown Spot": {
+      "precision": 0.886792,
+      "recall": 0.921569,
+      "f1": 0.903846,
+      "support": 255
+    },
+    "Rice Blast": {
+      "precision": 0.891566,
+      "recall": 0.873156,
+      "f1": 0.882265,
+      "support": 339
+    }
+  },
+  "classification_report": {
+    "Healthy Rice Leaf": {
+      "precision": 0.9425587467362925,
+      "recall": 0.9575596816976127,
+      "f1-score": 0.95,
+      "support": 377.0
+    },
+    "Bacterial Leaf Blight": {
+      "precision": 0.9382022471910112,
+      "recall": 0.893048128342246,
+      "f1-score": 0.915068493150685,
+      "support": 187.0
+    },
+    "Brown Spot": {
+      "precision": 0.8867924528301887,
+      "recall": 0.9215686274509803,
+      "f1-score": 0.9038461538461539,
+      "support": 255.0
+    },
+    "Rice Blast": {
+      "precision": 0.891566265060241,
+      "recall": 0.8731563421828908,
+      "f1-score": 0.8822652757078987,
+      "support": 339.0
+    },
+    "accuracy": 0.9145077720207254,
+    "macro avg": {
+      "precision": 0.9147799279544333,
+      "recall": 0.9113331949184325,
+      "f1-score": 0.9127949806761844,
+      "support": 1158.0
+    },
+    "weighted avg": {
+      "precision": 0.9146472427214346,
+      "recall": 0.9145077720207254,
+      "f1-score": 0.9143665854187608,
+      "support": 1158.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      361,
+      1,
+      5,
+      10
+    ],
+    [
+      0,
+      167,
+      10,
+      10
+    ],
+    [
+      3,
+      1,
+      235,
+      16
+    ],
+    [
+      19,
+      9,
+      15,
+      296
+    ]
+  ],
+  "num_samples": 1158
+}
