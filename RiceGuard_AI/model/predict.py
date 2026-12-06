@@ -1,4 +1,3 @@
-
 """Inference engine used by the Streamlit app.
 
 Owner: Member 4.
@@ -14,9 +13,9 @@ Public contract:
     }
 
 The notebook and application share this preprocessing contract:
-    - RGB
-    - 224 x 224
-    - pixel values in [0, 1]
+- RGB
+- 224 x 224
+- pixel values in [0, 1]
 
 MobileNetV2 performs its additional [-1, 1] rescaling internally.
 Do not apply mobilenet_v2.preprocess_input here.
