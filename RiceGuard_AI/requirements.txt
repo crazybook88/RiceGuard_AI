@@ -1,11 +1,10 @@
-# Lower bounds only. TODO (Member 6): after everyone's environment works,
-# run `pip freeze` in a clean venv and pin exact versions here.
-tensorflow>=2.15
-numpy
-pillow
-pandas
-imagehash
-scikit-learn
-matplotlib
-streamlit
-pytest
+# Pinned direct dependencies (verified with pytest & Streamlit)
+tensorflow==2.22.0
+numpy==2.5.5
+pillow==13.0.0
+pandas==3.1.2
+ImageHash==4.3.2
+scikit-learn==1.9.1
+matplotlib==3.11.2
+streamlit==1.68.0
+pytest==9.2.0
