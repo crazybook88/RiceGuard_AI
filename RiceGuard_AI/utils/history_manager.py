@@ -1,5 +1,9 @@
-"""CSV detection history. Owner: Member 5. All functions take an optional path
-so tests can use a temp file."""
+
+"""CSV detection history. Owner: Member 5.
+
+All functions take an optional path so tests can use a temporary file.
+"""
+
 from __future__ import annotations
 
 import threading
@@ -11,26 +15,71 @@ import pandas as pd
 
 from config import settings
 
-HISTORY_COLUMNS = ["timestamp", "filename", "predicted_class", "confidence", "is_low_confidence", "is_mock"]
+
+HISTORY_COLUMNS = [
+    "timestamp",
+    "filename",
+    "predicted_class",
+    "confidence",
+    "is_low_confidence",
+    "is_mock",
+]
+
 _lock = threading.Lock()
 
 
 def read_history(path: Path = settings.HISTORY_CSV) -> pd.DataFrame:
-    """Return history as a DataFrame; empty (with correct columns) if missing/corrupt."""
-    if not Path(path).exists():
-        return pd.DataFrame(columns=HISTORY_COLUMNS)
-    try:
-        df = pd.read_csv(path)
-    except (pd.errors.EmptyDataError, pd.errors.ParserError):
-        return pd.DataFrame(columns=HISTORY_COLUMNS)
-    # TODO (Member 5): stricter schema validation (missing/extra columns -> backup + reset).
-    return df.reindex(columns=HISTORY_COLUMNS)
+    """
+    Read detection history from a CSV file.
+
+    Returns an empty DataFrame with the correct columns if:
+    - The file does not exist.
+    - The file is empty.
+    - The CSV is corrupted or cannot be read.
+
+    Missing or extra columns are normalized to HISTORY_COLUMNS.
+    """
+
+    path = Path(path)
+
+    with _lock:
+        if not path.exists():
+            return pd.DataFrame(columns=HISTORY_COLUMNS)
+
+        try:
+            df = pd.read_csv(path)
+
+        except (
+            pd.errors.EmptyDataError,
+            pd.errors.ParserError,
+            UnicodeDecodeError,
+            OSError,
+        ):
+            return pd.DataFrame(columns=HISTORY_COLUMNS)
+
+        # Normalize missing or extra columns.
+        df = df.reindex(columns=HISTORY_COLUMNS)
+
+        return df
 
 
-def append_record(filename: str, result: Dict, path: Path = settings.HISTORY_CSV) -> None:
-    """Append one prediction (output of predict_image) to the CSV."""
+def append_record(
+    filename: str,
+    result: Dict,
+    path: Path = settings.HISTORY_CSV,
+) -> None:
+    """
+    Append one prediction result to the CSV history.
+
+    Args:
+        filename: Uploaded image filename.
+        result: Dictionary returned by predict_image().
+        path: Optional CSV path for testing.
+    """
+
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+
     row = {
         "timestamp": datetime.now().isoformat(timespec="seconds"),
         "filename": filename,
@@ -39,12 +88,28 @@ def append_record(filename: str, result: Dict, path: Path = settings.HISTORY_CSV
         "is_low_confidence": result["is_low_confidence"],
         "is_mock": result["is_mock"],
     }
+
     with _lock:
-        pd.DataFrame([row], columns=HISTORY_COLUMNS).to_csv(
-            path, mode="a", header=not path.exists(), index=False)
+        # Write header if the file does not exist or is empty.
+        write_header = (
+            not path.exists() or path.stat().st_size == 0
+        )
+
+        pd.DataFrame(
+            [row],
+            columns=HISTORY_COLUMNS,
+        ).to_csv(
+            path,
+            mode="a",
+            header=write_header,
+            index=False,
+        )
 
 
 def clear_history(path: Path = settings.HISTORY_CSV) -> None:
-    """Delete all records."""
+    """
+    Delete all detection history records.
+    """
+
     with _lock:
         Path(path).unlink(missing_ok=True)
