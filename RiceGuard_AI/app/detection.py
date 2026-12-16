@@ -5,13 +5,47 @@ Owner: Member 5 (UI) + Member 4 (logic).
 
 from datetime import datetime
 import hashlib
+from pathlib import Path
 
 import streamlit as st
 
+from config import settings
 from app import results
 from model.predict import predict_image
 from utils import history_manager
 from utils.validators import validate_uploaded_file
+
+
+def _save_detection_image(
+    image_bytes: bytes,
+    filename: str,
+    image_hash: str,
+) -> str:
+    """
+    Permanently save an analysed rice leaf image.
+
+    Images are stored in data/detection_images/.
+    The image hash is used as the filename to avoid
+    saving duplicate copies of the same image.
+    """
+
+    history_path = Path(settings.HISTORY_CSV)
+
+    image_dir = history_path.parent / "detection_images"
+    image_dir.mkdir(parents=True, exist_ok=True)
+
+    extension = Path(filename).suffix.lower()
+
+    if extension not in [".jpg", ".jpeg", ".png"]:
+        extension = ".jpg"
+
+    image_file = image_dir / f"{image_hash}{extension}"
+
+    # Save only if this image has not already been saved.
+    if not image_file.exists():
+        image_file.write_bytes(image_bytes)
+
+    return str(image_file)
 
 
 def render() -> None:
@@ -33,8 +67,6 @@ def render() -> None:
     # --------------------------------------------------
     # Migrate old session state
     # --------------------------------------------------
-    # Preserve the existing single analysis when this
-    # updated version is first loaded.
     if "latest_analysis" not in st.session_state:
 
         old_result = st.session_state.get("detection_result")
@@ -100,8 +132,6 @@ def render() -> None:
             "detection_pending_hash"
         ]
 
-        # If the selected image is already the latest
-        # analysed image, there is no need to analyse it again.
         if image_hash == latest_hash:
 
             st.session_state["detection_pending_image"] = None
@@ -109,7 +139,6 @@ def render() -> None:
             st.session_state["detection_pending_filename"] = None
             st.session_state["detection_pending_hash"] = None
 
-        # Process only a new or different pending image.
         elif image_hash != pending_hash:
 
             check = validate_uploaded_file(uploaded)
@@ -119,8 +148,6 @@ def render() -> None:
                 st.error(check.message)
                 upload_error = True
 
-                # Do not accidentally analyse an older
-                # pending image after an invalid upload.
                 st.session_state["detection_pending_image"] = None
                 st.session_state["detection_pending_bytes"] = None
                 st.session_state["detection_pending_filename"] = None
@@ -171,7 +198,16 @@ def render() -> None:
 
     elif st.session_state["latest_analysis"] is None:
 
-        st.info("Please upload a rice leaf image to get started.")
+        # Attention warning
+        st.markdown(
+            """
+<div style="background-color:#FDECEC; border-left:5px solid #D93025; border-radius:8px; padding:14px 18px; margin:10px 0 18px 0; color:#A61B1B; font-size:14px; line-height:1.5;">
+<strong style="font-size:16px;">Attention</strong><br>
+You have to upload real rice leaf photo to ensure the accuracy of detection.
+</div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     # --------------------------------------------------
     # Analyse image
@@ -188,12 +224,40 @@ def render() -> None:
                         use_mock=use_mock,
                     )
 
-                # Create a record for the new successful analysis.
+                # --------------------------------------------------
+                # Save image permanently
+                # --------------------------------------------------
+                saved_image_path = None
+
+                try:
+                    saved_image_path = _save_detection_image(
+                        image_bytes=st.session_state[
+                            "detection_pending_bytes"
+                        ],
+                        filename=st.session_state[
+                            "detection_pending_filename"
+                        ],
+                        image_hash=st.session_state[
+                            "detection_pending_hash"
+                        ],
+                    )
+
+                except OSError as image_error:
+                    st.warning(
+                        "Prediction completed, but the image "
+                        "could not be saved permanently: "
+                        f"{image_error}"
+                    )
+
+                # --------------------------------------------------
+                # Create new analysis record
+                # --------------------------------------------------
                 new_analysis = {
                     "image": pending_image.copy(),
                     "image_bytes": st.session_state[
                         "detection_pending_bytes"
                     ],
+                    "image_path": saved_image_path,
                     "filename": st.session_state[
                         "detection_pending_filename"
                     ],
@@ -208,13 +272,12 @@ def render() -> None:
                     ),
                 }
 
-                # Move the current latest analysis to previous.
-                # The older previous analysis will be replaced.
+                # Move current latest analysis to previous.
                 st.session_state["previous_analysis"] = (
                     st.session_state["latest_analysis"]
                 )
 
-                # Save the new analysis as latest.
+                # Save new analysis as latest.
                 st.session_state["latest_analysis"] = new_analysis
 
                 # Clear pending image after successful prediction.
@@ -225,12 +288,16 @@ def render() -> None:
 
                 analysis_completed = True
 
-                # Save the result to full prediction history.
+                # --------------------------------------------------
+                # Save prediction and image path to CSV
+                # --------------------------------------------------
                 try:
                     history_manager.append_record(
                         new_analysis["filename"],
                         result,
+                        image_path=saved_image_path,
                     )
+
                 except Exception as history_error:
                     st.warning(
                         "The prediction was completed, but it "
