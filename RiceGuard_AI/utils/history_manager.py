@@ -16,17 +16,6 @@ import pandas as pd
 from config import settings
 
 
-# Original columns used by older history records and tests.
-LEGACY_HISTORY_COLUMNS = [
-    "timestamp",
-    "filename",
-    "predicted_class",
-    "confidence",
-    "is_low_confidence",
-    "is_mock",
-]
-
-# New column supports the Instagram-style image calendar.
 HISTORY_COLUMNS = [
     "timestamp",
     "filename",
@@ -34,7 +23,6 @@ HISTORY_COLUMNS = [
     "predicted_class",
     "confidence",
     "is_low_confidence",
-    "is_mock",
 ]
 
 _lock = threading.Lock()
@@ -68,17 +56,19 @@ def read_history(path: Path = settings.HISTORY_CSV) -> pd.DataFrame:
         ):
             return pd.DataFrame(columns=HISTORY_COLUMNS)
 
-        # If the CSV contains none of the original history
-        # columns, treat it as an unrelated schema.
-        recognized_columns = set(LEGACY_HISTORY_COLUMNS).intersection(
-            df.columns
-        )
+        recognized_columns = {
+            "timestamp",
+            "filename",
+            "predicted_class",
+            "confidence",
+            "is_low_confidence",
+        }.intersection(df.columns)
 
         if not recognized_columns:
-            return pd.DataFrame(columns=LEGACY_HISTORY_COLUMNS)
+            return pd.DataFrame(columns=HISTORY_COLUMNS)
 
+        # Ignore old columns such as is_mock.
         # Add image_path for older valid history files.
-        # Existing records will have an empty image_path.
         df = df.reindex(columns=HISTORY_COLUMNS)
 
         return df
@@ -113,12 +103,11 @@ def append_record(
         "predicted_class": result["predicted_class"],
         "confidence": round(result["confidence"], 4),
         "is_low_confidence": result["is_low_confidence"],
-        "is_mock": result["is_mock"],
     }
 
     with _lock:
 
-        # If an older CSV exists, upgrade its columns before appending.
+        # Upgrade older CSV files before appending.
         if path.exists() and path.stat().st_size > 0:
 
             try:
@@ -139,7 +128,6 @@ def append_record(
                 UnicodeDecodeError,
                 OSError,
             ):
-                # Replace an unreadable CSV with a fresh history file.
                 path.unlink(missing_ok=True)
 
         write_header = (
@@ -158,9 +146,7 @@ def append_record(
 
 
 def clear_history(path: Path = settings.HISTORY_CSV) -> None:
-    """
-    Delete all detection history records.
-    """
+    """Delete all detection history records."""
 
     with _lock:
         Path(path).unlink(missing_ok=True)

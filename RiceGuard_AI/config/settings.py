@@ -138,6 +138,4 @@ EPOCHS: int = 50
 # ---------------------------------------------------------------- inference
 CONFIDENCE_THRESHOLD: float = 0.60
 
-# Keep True while the real model has not been trained/exported.
-# Change to False when riceguard_model.keras is available.
-USE_MOCK_MODEL: bool = False 
+

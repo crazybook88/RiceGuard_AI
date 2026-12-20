@@ -2,7 +2,11 @@ import pandas as pd
 
 from utils import history_manager as hm
 
-RESULT = {"predicted_class": "Brown Spot", "confidence": 0.9, "is_low_confidence": False, "is_mock": True}
+RESULT = {
+    "predicted_class": "Brown Spot",
+    "confidence": 0.9,
+    "is_low_confidence": False,
+}
 
 
 def test_missing_file_returns_empty(tmp_path):
@@ -31,6 +35,12 @@ def test_wrong_schema_csv_normalizes_columns(tmp_path):
     p.write_text("unrelated_col_1,unrelated_col_2\nfoo,bar\nbaz,qux\n", encoding="utf-8")
     df = hm.read_history(p)
     assert isinstance(df, pd.DataFrame)
-    expected_cols = {"timestamp", "filename", "predicted_class", "confidence", "is_low_confidence", "is_mock"}
+    expected_cols = {
+        "timestamp",
+        "filename",
+        "predicted_class",
+        "confidence",
+        "is_low_confidence",
+    }
     assert set(df.columns) == expected_cols
     assert df.isna().all().all()

@@ -4,12 +4,11 @@ Owner: Member 4.
 
 Public contract:
 
-    predict_image(image, use_mock=None) -> {
+    predict_image(image) -> {
         "predicted_class": str,
         "confidence": float,
         "probabilities": {class_name: float},
         "is_low_confidence": bool,
-        "is_mock": bool,
     }
 
 The notebook and application share this preprocessing contract:
@@ -20,12 +19,12 @@ The notebook and application share this preprocessing contract:
 MobileNetV2 performs its additional [-1, 1] rescaling internally.
 Do not apply mobilenet_v2.preprocess_input here.
 """
+
 from __future__ import annotations
 
-import hashlib
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict
 
 import numpy as np
 from PIL import Image
@@ -61,10 +60,7 @@ def _get_display_class_names() -> list[str]:
 # ---------------------------------------------------------------------------
 # Result formatting
 # ---------------------------------------------------------------------------
-def _build_result(
-    probs: np.ndarray,
-    is_mock: bool
-) -> Dict:
+def _build_result(probs: np.ndarray) -> Dict:
     """Convert model probabilities into the application's result format."""
     probs = np.asarray(probs, dtype=np.float32).reshape(-1)
 
@@ -102,34 +98,7 @@ def _build_result(
         "is_low_confidence": bool(
             probs[predicted_index] < settings.CONFIDENCE_THRESHOLD
         ),
-        "is_mock": is_mock,
     }
-
-
-# ---------------------------------------------------------------------------
-# Mock prediction
-# ---------------------------------------------------------------------------
-def mock_predict(image: Image.Image) -> Dict:
-    """Generate a deterministic fake prediction for UI development.
-
-    Always returns is_mock=True. This is not a real disease diagnosis.
-    """
-    if not isinstance(image, Image.Image):
-        raise TypeError("Expected a PIL Image.")
-
-    seed = int(
-        hashlib.md5(image.tobytes()).hexdigest()[:8],
-        16
-    )
-
-    probs = np.random.default_rng(seed).dirichlet(
-        np.ones(len(settings.MODEL_CLASS_NAMES))
-    )
-
-    return _build_result(
-        probs,
-        is_mock=True
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -259,24 +228,12 @@ def real_predict(image: Image.Image) -> Dict:
         exp_values = np.exp(shifted)
         probs = exp_values / np.sum(exp_values)
 
-    return _build_result(
-        probs,
-        is_mock=False
-    )
+    return _build_result(probs)
 
 
 # ---------------------------------------------------------------------------
 # Main public function
 # ---------------------------------------------------------------------------
-def predict_image(
-    image: Image.Image,
-    use_mock: Optional[bool] = None
-) -> Dict:
-    """Single prediction entry point for the Streamlit application."""
-    if use_mock is None:
-        use_mock = settings.USE_MOCK_MODEL
-
-    if use_mock:
-        return mock_predict(image)
-
+def predict_image(image: Image.Image) -> Dict:
+    """Run real model inference for the Streamlit application."""
     return real_predict(image)

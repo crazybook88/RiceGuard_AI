@@ -4,7 +4,7 @@
 OFFLINE (Colab/local)                              ONLINE (Streamlit)
 raw/ -> image_loader (validate, dedupe)            main.py -> app/detection.py
      -> cleaned/ -> dataset_split (group-aware)         -> utils/validators.py   (checks upload)
-     -> train|validation|test/                          -> model/predict.py      (mock OR real)
+     -> train|validation|test/                          -> model/predict.py      (real model inference)
      -> train_model.py  --exports-->  saved_models/         -> preprocessing/image_preprocessing.py (SHARED)
      -> evaluate_model.py (test set, once)              -> utils/history_manager.py (CSV)
                                                         -> app/results.py + utils/disease_information.py
@@ -13,7 +13,7 @@ raw/ -> image_loader (validate, dedupe)            main.py -> app/detection.py
 ## Contracts
 | Boundary | Contract |
 |---|---|
-| `predict_image(image, use_mock)` | dict: `predicted_class, confidence, probabilities, is_low_confidence, is_mock` |
+| `predict_image(image)` | dict: `predicted_class, confidence, probabilities, is_low_confidence` |
 | `preprocess_pil_image(image, mode)` | float32 array `(1, 224, 224, 3)` |
 | `validate_uploaded_file(file)` | `ValidationResult(ok, message, image)` |
 | `append_record(filename, result)` | writes one row with `HISTORY_COLUMNS` |

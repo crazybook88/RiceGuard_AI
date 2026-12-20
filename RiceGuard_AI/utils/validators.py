@@ -1,4 +1,3 @@
-
 """Upload validation for Streamlit UploadedFile objects. Owner: Member 5."""
 
 from __future__ import annotations

@@ -16,17 +16,8 @@ def render_result(result: Dict) -> None:
     predicted_class = result["predicted_class"]
     confidence = float(result["confidence"])
     probabilities = result["probabilities"]
-    is_mock = result["is_mock"]
     is_low_confidence = result["is_low_confidence"]
 
-    # --------------------------------------------------
-    # Mock mode warning
-    # --------------------------------------------------
-    if is_mock:
-        st.warning(
-            "DEMO RESULT (mock model) - not a real diagnosis. "
-            "Predictions are for UI testing only."
-        )
 
     # --------------------------------------------------
     # Prediction summary
