@@ -54,17 +54,6 @@ def render() -> None:
     st.header("Detect Disease")
 
     # --------------------------------------------------
-    # Mock mode
-    # --------------------------------------------------
-    use_mock = st.session_state.get("use_mock", True)
-
-    if use_mock:
-        st.info(
-            "Mock mode is ON: predictions are FAKE "
-            "and for UI testing only."
-        )
-
-    # --------------------------------------------------
     # Migrate old session state
     # --------------------------------------------------
     if "latest_analysis" not in st.session_state:
@@ -219,10 +208,7 @@ You have to upload real rice leaf photo to ensure the accuracy of detection.
             try:
                 with st.spinner("Analysing image..."):
 
-                    result = predict_image(
-                        pending_image,
-                        use_mock=use_mock,
-                    )
+                    result = predict_image(pending_image)
 
                 # --------------------------------------------------
                 # Save image permanently
@@ -310,8 +296,7 @@ You have to upload real rice leaf photo to ensure the accuracy of detection.
             except (NotImplementedError, FileNotFoundError) as exc:
 
                 st.error(
-                    f"Real model is not ready yet ({exc!r}). "
-                    "Turn on mock mode in the sidebar."
+                   f"Model prediction is unavailable: {exc}"
                 )
 
             except Exception as exc:

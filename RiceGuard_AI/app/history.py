@@ -335,11 +335,6 @@ def render() -> None:
                             "This prediction has low confidence."
                         )
 
-                    if bool(record.get("is_mock", False)):
-                        st.info(
-                            "This result was generated using Mock Model."
-                        )
-
         st.divider()
 
     # -----------------------------------------------------
