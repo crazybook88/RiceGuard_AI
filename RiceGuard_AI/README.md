@@ -1,6 +1,7 @@
 # RiceGuard AI – Rice Leaf Disease Detection System
 
 Modular **Streamlit + TensorFlow/Keras** web application for classifying rice leaf images into four diagnostic categories:
+
 - **Healthy Rice Leaf**
 - **Bacterial Leaf Blight**
 - **Brown Spot**
@@ -11,18 +12,28 @@ Modular **Streamlit + TensorFlow/Keras** web application for classifying rice le
 ---
 
 ## Project Structure
+
 ```text
 RiceGuard_AI/
 ├── main.py                         # Streamlit entry point
-├── requirements.txt                # Pinned Python dependencies
-├── app/                            # Streamlit UI pages (Home, Detect, Disease Library, History)
-├── config/settings.py              # Single source of truth for classes, paths, image size & thresholds
+├── requirements.txt                # Python dependencies
+├── README.md
+├── app/                            # Streamlit UI pages
+├── config/
+│   └── settings.py                 # Central application configuration
 ├── model/
-│   ├── predict.py                  # Inference wrapper (real Keras model + deterministic mock mode)
-│   └── saved_models/               # Local model artifacts (git-ignored: riceguard_model.keras, class_indices.json)
+│   ├── predict.py                  # Real Keras model inference
+│   ├── model_builder.py            # Custom CNN and MobileNetV2 architectures
+│   └── saved_models/               # Downloaded model files (git-ignored)
+│       ├── riceguard_model.keras
+│       └── class_indices.json
 ├── preprocessing/
-│   └── image_preprocessing.py      # Shared resize & normalization pipeline (train + inference parity)
+│   └── image_preprocessing.py      # Shared image preprocessing pipeline
 ├── utils/
-│   ├── disease_information.py      # Agronomy knowledge base & safety disclaimer
-│   └── history_manager.py          # Prediction history CSV persistence
+│   ├── disease_information.py      # Disease information and disclaimer
+│   └── history_manager.py          # Prediction history CSV management
+├── data/                           # Generated application data (git-ignored)
+│   ├── detection_history.csv       # Saved prediction records
+│   └── detection_images/           # Permanently saved analysed images
 └── tests/                          # Automated PyTest suite
+```
